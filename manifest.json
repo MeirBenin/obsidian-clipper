@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Obsidian Git Clipper",
+  "version": "1.0",
+  "description": "Save links with tags to an Obsidian vault in a GitHub repo.",
+  "icons": { "128": "icon192.png" },
+  "action": { "default_popup": "index.html", "default_icon": "icon192.png" },
+  "permissions": ["activeTab", "scripting", "contextMenus"],
+  "background": { "service_worker": "background.js" },
+  "commands": { "_execute_action": { "suggested_key": { "default": "Alt+Shift+O" } } }
+}

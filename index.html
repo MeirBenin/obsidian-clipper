@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Obsidian Clipper</title>
+<link rel="manifest" href="app.webmanifest">
+<link rel="icon" href="icon192.png">
+<meta name="theme-color" content="#7c3aed">
+<style>
+  :root { color-scheme: light dark; --accent: #7c3aed; font: 15px system-ui, sans-serif; }
+  body { margin: 0; padding: 14px; min-width: 340px; max-width: 520px; }
+  form, details { display: grid; gap: 8px; }
+  input, button { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid #8886; background: transparent; color: inherit; }
+  input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  #tags { display: flex; flex-wrap: wrap; gap: 6px; max-height: 40vh; overflow: auto; }
+  #tags button { padding: 4px 10px; border-radius: 99px; }
+  #tags button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #save { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  [hidden] { display: none !important; }
+  label.inline { display: flex; gap: 6px; align-items: center; }
+  #status { min-height: 1.2em; margin: 0; }
+  details { margin-top: 14px; }
+  summary { cursor: pointer; opacity: .7; }
+  small { opacity: .7; }
+</style>
+</head>
+<body>
+<form id="f">
+  <input id="title" dir="auto" placeholder="Title" aria-label="Title">
+  <input id="url" type="url" required placeholder="https://…" aria-label="URL">
+  <input id="note" dir="auto" placeholder="Note (optional)" aria-label="Note">
+  <div id="tags" role="group" aria-label="Tags"></div>
+  <input id="newTag" dir="auto" placeholder="Filter or new tag + Enter" aria-label="Filter tags or add a new tag" autocomplete="off">
+  <label class="inline" id="ytRow" hidden><input type="checkbox" id="ytTime"> Start from the current video time</label>
+  <button id="save">Save</button>
+  <p id="status" role="status"></p>
+</form>
+
+<details id="settings">
+  <summary>Settings</summary>
+  <input id="token" type="password" placeholder="GitHub fine-grained token" aria-label="GitHub token" autocomplete="off">
+  <input id="repo" placeholder="owner/vault-repo" aria-label="Repository">
+  <input id="path" placeholder="Clippings.md" aria-label="File path in the repo">
+  <button id="saveCfg" type="button">Save settings</button>
+  <small>Token: Fine-grained, only the vault repo, Contents = Read and write.</small>
+</details>
+<script type="module" src="app.js"></script>
+</body>
+</html>

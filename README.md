@@ -19,22 +19,26 @@ Obsidian shows the `#tags` in the Tags pane. The tag list in the clipper comes f
 
 ## 2. Chrome
 1. Open `chrome://extensions` and turn on Developer mode.
-2. Click **Load unpacked** and select this folder.
+2. Click **Load unpacked** and select this folder. After an update, click the reload icon on the extension card.
 3. Click the icon, open **Settings**, and enter the token, `owner/repo`, and the file path.
 
 How to use it:
 - **Toolbar icon** or **Alt+Shift+O**: clip the current tab.
 - **Right-click** a page, link, video, or selected text: choose **Save to Obsidian**. Selected text becomes the note.
 - **YouTube**: the clipper removes `si=` and `utm_*` from the link and cleans the title. Tick **Start from the current video time** to save `&t=`.
-- **Tags**: type to filter, then press Enter to select a tag or create a new one. Press Enter again on an empty box to save.
+- **Tags**: click the tag box to open the list. Type to filter or create a new tag, then press Enter. Press Enter on an empty box to save. Tags you used on this device come first.
 
 ## 3. Android (share menu)
-The PWA must be on HTTPS. GitHub Pages is free:
-1. Push this folder to a **public** repo (it contains no secrets), then turn on Pages.
-2. On the phone, open `https://<user>.github.io/<repo>/` in Chrome.
-3. Tap ⋮ → **Install app**.
-4. Open it once and enter the settings.
-5. In YouTube, Chrome, or any other app, tap **Share** → **Clip**.
+The app is a small dialog that opens over the app you share from.
+1. On the phone, download https://github.com/MeirBenin/obsidian-clipper/releases/latest/download/clip.apk
+2. Open it and allow the install from this source.
+3. Open **Clip to Obsidian** once, tap ⚙, and enter the settings.
+4. In YouTube, Chrome, or any other app, tap **Share** → **Clip to Obsidian**.
+5. Select text that contains a link in any app, then tap **Clip to Obsidian** in the selection menu.
+
+Opened from the home screen, it takes a link from the clipboard. Each push to `android/` builds a new APK release, and the APK installs over the old one.
+
+The web version at https://meirbenin.github.io/obsidian-clipper/ still works as a fallback.
 
 ## 4. Obsidian
 Install the **Obsidian Git** plugin. Set **Auto pull interval** to a value such as 5 minutes.

@@ -1,0 +1,4 @@
+release.jks
+keystore-password.txt
+.gradle/
+build/

@@ -3,14 +3,16 @@ import { parseTags, extractUrl, cleanUrl, cleanTitle, isYouTube, normTag, format
 const $ = id => document.getElementById(id);
 const say = msg => ($('status').textContent = msg);
 const cfg = JSON.parse(localStorage.cfg || '{}');
-const isExt = !!globalThis.chrome?.tabs; // extension popup, not the PWA
-let allTags = [], tabId = null;
+const isExt = !!globalThis.chrome?.storage?.session; // extension popup, not the PWA
+const recent = JSON.parse(localStorage.tags || '[]'); // tags used on this device, newest first
+let allTags = [...recent], tabId = null;
 const selected = new Set();
 
 // --- settings ---
 $('token').value = cfg.token || '';
 $('repo').value = cfg.repo || '';
 $('path').value = cfg.path || 'Clippings.md';
+$('gear').onclick = () => ($('settings').open = !$('settings').open);
 $('saveCfg').onclick = () => {
   localStorage.cfg = JSON.stringify({ token: $('token').value.trim(), repo: $('repo').value.trim(), path: $('path').value.trim() || 'Clippings.md' });
   location.reload();
@@ -31,46 +33,54 @@ async function readFile() {
   return { text: b64dec(j.content), sha: j.sha };
 }
 
-// --- tags ---
-function renderTags() {
-  $('tags').replaceChildren(...allTags.map(t => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = '#' + t;
-    b.className = selected.has(t) ? 'on' : '';
-    b.setAttribute('aria-pressed', selected.has(t));
-    b.onclick = () => { selected.has(t) ? selected.delete(t) : selected.add(t); renderTags(); };
-    return b;
-  }));
-  $('newTag').oninput();
-}
-$('newTag').oninput = () => {
-  const v = normTag($('newTag').value).toLowerCase();
-  for (const b of $('tags').children) b.hidden = !!v && !b.textContent.toLowerCase().includes(v);
-};
-$('newTag').onkeydown = e => {
-  const t = normTag($('newTag').value);
-  if (e.key !== 'Enter' || !t) return; // Enter on an empty box saves the form
-  e.preventDefault();
-  const hit = allTags.find(x => x.toLowerCase() === t.toLowerCase()) || t;
-  if (!allTags.includes(hit)) allTags.push(hit);
-  selected.add(hit);
+// --- tags: chips for the picked ones, a dropdown for the rest ---
+const btn = (text, onclick, attrs = {}) => Object.assign(document.createElement('button'), { type: 'button', textContent: text, onclick, ...attrs });
+function pick(t) {
+  t = allTags.find(x => x.toLowerCase() === t.toLowerCase()) || t;
+  if (!allTags.includes(t)) allTags.unshift(t);
+  selected.add(t);
   $('newTag').value = '';
-  renderTags();
-};
-
-// --- what to clip: share params (Android / context menu) or the active tab (popup) ---
-const q = new URLSearchParams(location.search);
-let url = q.get('url') || extractUrl(q.get('text'));
-let title = q.get('title') || (q.get('text') || '').replace(url, '').trim();
-$('note').value = q.get('note') || '';
-if (!url && isExt) {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  ({ url, title, id: tabId } = tab);
+  render();
+  $('newTag').focus();
 }
-url = cleanUrl(url || '');
+function render() {
+  $('picked').replaceChildren(...[...selected].map(t =>
+    btn(`#${t} ×`, () => { selected.delete(t); render(); }, { ariaLabel: `Remove tag ${t}` })));
+  const v = normTag($('newTag').value);
+  const opts = allTags.filter(t => !selected.has(t) && t.toLowerCase().includes(v.toLowerCase()))
+    .map(t => btn('#' + t, () => pick(t), { role: 'option' }));
+  if (v && !allTags.some(t => t.toLowerCase() === v.toLowerCase())) opts.push(btn(`+ New tag: #${v}`, () => pick(v), { role: 'option' }));
+  $('menu').replaceChildren(...opts);
+}
+const combo = $('combo');
+combo.addEventListener('focusin', () => ($('menu').hidden = false));
+combo.addEventListener('focusout', e => { if (!combo.contains(e.relatedTarget)) $('menu').hidden = true; });
+$('newTag').oninput = render;
+$('newTag').onkeydown = e => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); $('menu').firstChild?.focus(); }
+  if (e.key === 'Enter' && normTag($('newTag').value)) { e.preventDefault(); pick(normTag($('newTag').value)); } // empty Enter saves
+};
+$('menu').onkeydown = e => {
+  const to = { ArrowDown: 'nextSibling', ArrowUp: 'previousSibling' }[e.key];
+  if (to) { e.preventDefault(); (e.target[to] || $('newTag')).focus(); }
+};
+render();
+
+// --- what to clip: page params (PWA share), right-click data, or the active tab ---
+const q = new URLSearchParams(location.search);
+let clip = { url: q.get('url') || extractUrl(q.get('text')), title: q.get('title') || '', note: q.get('note') || '' };
+if (!q.get('url') && q.get('text')) clip.note ||= q.get('text').replace(clip.url, '').trim(); // Chrome Android: highlighted text
+if (isExt) {
+  const { clip: fromMenu } = await chrome.storage.session.get('clip');
+  chrome.storage.session.remove('clip');
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!clip.url) clip = fromMenu || { url: tab.url, title: tab.title, note: '' };
+  if (tab && cleanUrl(tab.url) === cleanUrl(clip.url)) tabId = tab.id; // for the YouTube time
+}
+const url = cleanUrl(clip.url || '');
 $('url').value = url;
-$('title').value = cleanTitle(title);
+$('title').value = cleanTitle(clip.title);
+$('note').value = clip.note;
 if (isYouTube(url)) {
   $('ytRow').hidden = !tabId;
   if (!$('title').value) // YouTube app shares only the link
@@ -80,9 +90,9 @@ if (isYouTube(url)) {
 
 if (!cfg.token || !cfg.repo) {
   $('settings').open = true;
-  say('Add your GitHub settings first.');
+  say('Add your GitHub settings first (⚙).');
 } else {
-  readFile().then(({ text }) => { allTags = parseTags(text); renderTags(); }).catch(e => say(e.message));
+  readFile().then(({ text }) => { allTags = [...new Set([...allTags, ...parseTags(text)])]; render(); }).catch(e => say(e.message));
   $('newTag').focus();
 }
 
@@ -106,6 +116,7 @@ $('f').onsubmit = async e => {
       if (r.ok) break;
       if (r.status !== 409 || i) throw await fail(r);
     }
+    localStorage.tags = JSON.stringify([...new Set([...selected, ...recent])].slice(0, 100));
     say('Saved ✓');
     setTimeout(() => window.close(), 800);
   } catch (err) {

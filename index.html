@@ -6,32 +6,51 @@
 <title>Obsidian Clipper</title>
 <link rel="manifest" href="app.webmanifest">
 <link rel="icon" href="icon192.png">
-<meta name="theme-color" content="#7c3aed">
+<meta name="theme-color" content="#d9a521">
 <style>
-  :root { color-scheme: light dark; --accent: #7c3aed; font: 15px system-ui, sans-serif; }
-  body { margin: 0; padding: 14px; min-width: 340px; max-width: 520px; }
-  form, details { display: grid; gap: 8px; }
-  input, button { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid #8886; background: transparent; color: inherit; }
-  input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  #tags { display: flex; flex-wrap: wrap; gap: 6px; max-height: 40vh; overflow: auto; }
-  #tags button { padding: 4px 10px; border-radius: 99px; }
-  #tags button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-  #save { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  :root {
+    color-scheme: light;
+    --bg: #f6ecd2; --paper: #fbf5e4; --fg: #4a3826; --muted: #8a7456;
+    --line: #d8c49a; --accent: #d9a521; --accent-soft: #f0d589;
+    font: 15px system-ui, sans-serif;
+  }
   [hidden] { display: none !important; }
+  body { margin: 0; padding: 14px; min-width: 340px; max-width: 520px; background: var(--bg); color: var(--fg); }
+  h1 { font: 600 16px Georgia, serif; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; }
+  form, details { display: grid; gap: 8px; }
+  input, button { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--paper); color: inherit; }
+  input::placeholder { color: var(--muted); }
+  input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  #picked { display: flex; flex-wrap: wrap; gap: 6px; }
+  #picked:empty { display: none; }
+  #picked button { padding: 3px 10px; border-radius: 99px; background: var(--accent-soft); border-color: var(--accent); }
+  .combo { position: relative; }
+  .combo input { width: 100%; box-sizing: border-box; }
+  #menu { position: absolute; z-index: 1; left: 0; right: 0; top: calc(100% + 2px); max-height: 190px; overflow: auto;
+          background: var(--paper); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 16px #4a382633; }
+  #menu:empty { display: none; }
+  #menu button { display: block; width: 100%; text-align: start; border: 0; border-radius: 0; background: none; }
+  #menu button:hover, #menu button:focus { background: var(--accent-soft); outline: none; }
+  #save { background: var(--accent); border-color: var(--accent); color: #3a2a12; font-weight: 600; }
   label.inline { display: flex; gap: 6px; align-items: center; }
   #status { min-height: 1.2em; margin: 0; }
-  details { margin-top: 14px; }
-  summary { cursor: pointer; opacity: .7; }
-  small { opacity: .7; }
+  #gear { border: 0; background: none; padding: 2px 6px; font-size: 18px; color: var(--muted); }
+  details { margin-top: 12px; }
+  summary { display: none; }
+  small { color: var(--muted); }
 </style>
 </head>
 <body>
+<h1>Save to Obsidian <button id="gear" type="button" aria-label="Settings" aria-controls="settings">⚙</button></h1>
 <form id="f">
   <input id="title" dir="auto" placeholder="Title" aria-label="Title">
   <input id="url" type="url" required placeholder="https://…" aria-label="URL">
   <input id="note" dir="auto" placeholder="Note (optional)" aria-label="Note">
-  <div id="tags" role="group" aria-label="Tags"></div>
-  <input id="newTag" dir="auto" placeholder="Filter or new tag + Enter" aria-label="Filter tags or add a new tag" autocomplete="off">
+  <div id="picked" aria-label="Selected tags"></div>
+  <div class="combo" id="combo">
+    <input id="newTag" dir="auto" placeholder="Tags: pick from the list or type a new one" aria-label="Add a tag" autocomplete="off" role="combobox" aria-controls="menu">
+    <div id="menu" role="listbox" hidden></div>
+  </div>
   <label class="inline" id="ytRow" hidden><input type="checkbox" id="ytTime"> Start from the current video time</label>
   <button id="save">Save</button>
   <p id="status" role="status"></p>

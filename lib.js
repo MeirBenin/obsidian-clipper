@@ -12,6 +12,7 @@ export function cleanUrl(u) {
   try {
     const url = new URL(u);
     for (const k of [...url.searchParams.keys()]) if (JUNK.test(k)) url.searchParams.delete(k);
+    if (url.hash.startsWith('#:~:')) url.hash = ''; // Chrome "link to highlight"
     return url.toString();
   } catch { return u; }
 }

@@ -11,6 +11,7 @@ assert.equal(extractUrl('Cool video https://youtu.be/abc?si=XYZ'), 'https://yout
 assert.equal(extractUrl('no link'), '');
 assert.equal(cleanUrl('https://youtu.be/abc?si=XYZ&t=42'), 'https://youtu.be/abc?t=42');
 assert.equal(cleanUrl('https://a.com/?utm_source=x&id=1'), 'https://a.com/?id=1');
+assert.equal(cleanUrl('https://h.co/docs#:~:text=abc'), 'https://h.co/docs');
 assert.equal(cleanTitle('(3) Great Talk - YouTube'), 'Great Talk');
 assert.ok(isYouTube('https://m.youtube.com/watch?v=1') && isYouTube('https://youtu.be/1') && !isYouTube('https://notyoutube.com/'));
 assert.equal(normTag(' #read later '), 'read-later');

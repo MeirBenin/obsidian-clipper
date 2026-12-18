@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sepia yellow -->
+    <style name="Clip" parent="android:Theme.Material.Light.Dialog.NoActionBar">
+        <item name="android:colorBackground">#F6ECD2</item>
+        <item name="android:colorAccent">#D9A521</item>
+        <item name="android:colorPrimary">#D9A521</item>
+        <item name="android:colorControlActivated">#D9A521</item>
+        <item name="android:textColorPrimary">#4A3826</item>
+        <item name="android:textColorSecondary">#8A7456</item>
+        <item name="android:textColorHint">#8A7456</item>
+        <item name="android:windowCloseOnTouchOutside">true</item>
+    </style>
+    <style name="Field">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">#4A3826</item>
+        <item name="android:textDirection">anyRtl</item>
+    </style>
+</resources>

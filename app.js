@@ -1,4 +1,4 @@
-import { parseTags, extractUrl, cleanUrl, cleanTitle, isYouTube, normTag, formatLine, b64enc, b64dec } from './lib.js';
+import { parseTags, extractUrl, cleanUrl, cleanTitle, isYouTube, normTag, formatLine, b64enc, b64dec, ytId, domain } from './lib.js';
 
 const $ = id => document.getElementById(id);
 const say = msg => ($('status').textContent = msg);
@@ -12,7 +12,8 @@ const selected = new Set();
 $('token').value = cfg.token || '';
 $('repo').value = cfg.repo || '';
 $('path').value = cfg.path || 'Clippings.md';
-$('gear').onclick = () => ($('settings').open = !$('settings').open);
+const showSettings = on => { $('settings').hidden = !on; $('gear').setAttribute('aria-expanded', on); };
+$('gear').onclick = () => showSettings($('settings').hidden);
 $('saveCfg').onclick = () => {
   localStorage.cfg = JSON.stringify({ token: $('token').value.trim(), repo: $('repo').value.trim(), path: $('path').value.trim() || 'Clippings.md' });
   location.reload();
@@ -23,17 +24,23 @@ $('saveCfg').onclick = () => {
 const api = (method, body) => fetch(`https://api.github.com/repos/${cfg.repo}/contents/${encodeURI(cfg.path)}`, {
   method, cache: 'no-store', body: body && JSON.stringify(body),
   headers: { Authorization: `Bearer ${cfg.token}`, Accept: 'application/vnd.github+json' },
-});
-const fail = async r => new Error(`GitHub ${r.status}: ${(await r.json().catch(() => ({}))).message || ''}`);
+}).catch(() => { throw new Error('No connection. Try again in a moment.'); });
+const FRIENDLY = {
+  401: 'GitHub did not accept the key. Check it in settings (⚙).',
+  403: 'The key cannot write to this vault. Give it Contents “Read and write”.',
+  404: 'Vault not found. Check the repository name in settings (⚙).',
+};
+const fail = async r => new Error(FRIENDLY[r.status] || `GitHub error ${r.status}: ${(await r.json().catch(() => ({}))).message || ''}`);
 async function readFile() {
   const r = await api('GET');
-  if (r.status === 404) return { text: '', sha: undefined };
+  if (r.status === 404 && (await fetchRepoOk())) return { text: '', sha: undefined }; // repo is fine, file is new
   if (!r.ok) throw await fail(r);
   const j = await r.json();
   return { text: b64dec(j.content), sha: j.sha };
 }
+const fetchRepoOk = () => fetch(`https://api.github.com/repos/${cfg.repo}`, { headers: { Authorization: `Bearer ${cfg.token}` } }).then(r => r.ok, () => false);
 
-// --- tags: chips for the picked ones, a dropdown for the rest ---
+// --- tags: tap chips for your usual tags, the box for the rest or a new one ---
 const btn = (text, onclick, attrs = {}) => Object.assign(document.createElement('button'), { type: 'button', textContent: text, onclick, ...attrs });
 function pick(t) {
   t = allTags.find(x => x.toLowerCase() === t.toLowerCase()) || t;
@@ -41,15 +48,18 @@ function pick(t) {
   selected.add(t);
   $('newTag').value = '';
   render();
-  $('newTag').focus();
 }
 function render() {
-  $('picked').replaceChildren(...[...selected].map(t =>
-    btn(`#${t} ×`, () => { selected.delete(t); render(); }, { ariaLabel: `Remove tag ${t}` })));
+  const shown = [...new Set([...selected, ...allTags.slice(0, 10)])];
+  $('chips').replaceChildren(...shown.map(t => {
+    const b = btn('#' + t, () => { selected.has(t) ? selected.delete(t) : selected.add(t); render(); }, { className: 'chip' });
+    b.setAttribute('aria-pressed', selected.has(t));
+    return b;
+  }));
   const v = normTag($('newTag').value);
   const opts = allTags.filter(t => !selected.has(t) && t.toLowerCase().includes(v.toLowerCase()))
-    .map(t => btn('#' + t, () => pick(t), { role: 'option' }));
-  if (v && !allTags.some(t => t.toLowerCase() === v.toLowerCase())) opts.push(btn(`+ New tag: #${v}`, () => pick(v), { role: 'option' }));
+    .map(t => btn('#' + t, () => { pick(t); $('newTag').focus(); }, { role: 'option' }));
+  if (v && !allTags.some(t => t.toLowerCase() === v.toLowerCase())) opts.push(btn(`Create “${v}”`, () => { pick(v); $('newTag').focus(); }, { role: 'option' }));
   $('menu').replaceChildren(...opts);
 }
 const combo = $('combo');
@@ -58,27 +68,46 @@ combo.addEventListener('focusout', e => { if (!combo.contains(e.relatedTarget)) 
 $('newTag').oninput = render;
 $('newTag').onkeydown = e => {
   if (e.key === 'ArrowDown') { e.preventDefault(); $('menu').firstChild?.focus(); }
+  if (e.key === 'Escape') $('newTag').blur();
   if (e.key === 'Enter' && normTag($('newTag').value)) { e.preventDefault(); pick(normTag($('newTag').value)); } // empty Enter saves
 };
 $('menu').onkeydown = e => {
   const to = { ArrowDown: 'nextSibling', ArrowUp: 'previousSibling' }[e.key];
   if (to) { e.preventDefault(); (e.target[to] || $('newTag')).focus(); }
 };
+for (const id of ['title', 'note']) // Enter saves, Shift+Enter adds a line
+  $(id).onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('f').requestSubmit(); } };
 render();
 
 // --- what to clip: page params (PWA share), right-click data, or the active tab ---
 const q = new URLSearchParams(location.search);
 let clip = { url: q.get('url') || extractUrl(q.get('text')), title: q.get('title') || '', note: q.get('note') || '' };
 if (!q.get('url') && q.get('text')) clip.note ||= q.get('text').replace(clip.url, '').trim(); // Chrome Android: highlighted text
+let favicon = '';
 if (isExt) {
   const { clip: fromMenu } = await chrome.storage.session.get('clip');
   chrome.storage.session.remove('clip');
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!clip.url) clip = fromMenu || { url: tab.url, title: tab.title, note: '' };
-  if (tab && cleanUrl(tab.url) === cleanUrl(clip.url)) tabId = tab.id; // for the YouTube time
+  if (tab && cleanUrl(tab.url) === cleanUrl(clip.url)) { tabId = tab.id; favicon = tab.favIconUrl || ''; }
 }
+
+function showLink(u) {
+  $('url').value = u;
+  $('domain').textContent = domain(u);
+  $('site').hidden = !domain(u);
+  $('url').hidden = !!domain(u);
+  const id = ytId(u);
+  $('thumb').hidden = !id;
+  if (id) $('thumb').src = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+  $('fav').hidden = !favicon;
+  if (favicon) $('fav').src = favicon;
+}
+$('site').onclick = () => { $('url').hidden = false; $('url').focus(); };
+$('url').onchange = () => showLink(cleanUrl($('url').value.trim()));
+
 const url = cleanUrl(clip.url || '');
-$('url').value = url;
+showLink(url);
 $('title').value = cleanTitle(clip.title);
 $('note').value = clip.note;
 if (isYouTube(url)) {
@@ -89,18 +118,19 @@ if (isYouTube(url)) {
 }
 
 if (!cfg.token || !cfg.repo) {
-  $('settings').open = true;
-  say('Add your GitHub settings first (⚙).');
+  showSettings(true);
+  say('First, connect your vault below.');
 } else {
   readFile().then(({ text }) => { allTags = [...new Set([...allTags, ...parseTags(text)])]; render(); }).catch(e => say(e.message));
-  $('newTag').focus();
 }
 
 // --- save ---
 $('f').onsubmit = async e => {
   e.preventDefault();
+  if (!cfg.token) return showSettings(true);
   $('save').disabled = true;
-  say('Saving…');
+  $('save').textContent = 'Saving…';
+  say('');
   try {
     const extra = normTag($('newTag').value);
     if (extra) selected.add(extra);
@@ -109,18 +139,21 @@ $('f').onsubmit = async e => {
       const [{ result }] = await chrome.scripting.executeScript({ target: { tabId }, func: () => Math.floor(document.querySelector('video')?.currentTime || 0) });
       const x = new URL(u); x.searchParams.set('t', result + 's'); u = x.toString();
     }
-    const line = formatLine({ date: new Date().toLocaleDateString('sv'), title: $('title').value, url: u, note: $('note').value, tags: [...selected] });
+    const title = $('title').value.replace(/\s+/g, ' ');
+    const line = formatLine({ date: new Date().toLocaleDateString('sv'), title, url: u, note: $('note').value.replace(/\s+/g, ' '), tags: [...selected] });
     for (let i = 0; ; i++) { // retry once if the file changed under us (409)
       const { text, sha } = await readFile();
-      const r = await api('PUT', { message: `clip: ${$('title').value || u}`, sha, content: b64enc(text + (text && !text.endsWith('\n') ? '\n' : '') + line + '\n') });
+      const r = await api('PUT', { message: `clip: ${title || u}`, sha, content: b64enc(text + (text && !text.endsWith('\n') ? '\n' : '') + line + '\n') });
       if (r.ok) break;
       if (r.status !== 409 || i) throw await fail(r);
     }
     localStorage.tags = JSON.stringify([...new Set([...selected, ...recent])].slice(0, 100));
-    say('Saved ✓');
-    setTimeout(() => window.close(), 800);
+    $('save').textContent = 'Saved to your vault ✓';
+    $('save').classList.add('done');
+    setTimeout(() => window.close(), 900);
   } catch (err) {
     say(err.message);
+    $('save').textContent = 'Save';
     $('save').disabled = false;
   }
 };

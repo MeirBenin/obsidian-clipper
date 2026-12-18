@@ -1,6 +1,6 @@
 // Run: node test.mjs
 import assert from 'node:assert/strict';
-import { parseTags, extractUrl, cleanUrl, cleanTitle, isYouTube, normTag, formatLine, b64enc, b64dec } from './lib.js';
+import { parseTags, extractUrl, cleanUrl, cleanTitle, isYouTube, normTag, formatLine, b64enc, b64dec, ytId, domain } from './lib.js';
 
 const file = `# Clippings
 - 2026-01-01 [A](https://x.com/page#frag) #ai #קריאה
@@ -22,4 +22,9 @@ assert.equal(
 assert.equal(formatLine({ date: 'd', title: '', url: 'https://a.b', note: '', tags: [] }), '- d [https://a.b](https://a.b)');
 
 assert.equal(b64dec(b64enc('שלום 👋\n')), 'שלום 👋\n');
+for (const u of ['https://youtu.be/dQw4w9WgXcQ?t=1', 'https://m.youtube.com/watch?feature=x&v=dQw4w9WgXcQ', 'https://youtube.com/shorts/dQw4w9WgXcQ'])
+  assert.equal(ytId(u), 'dQw4w9WgXcQ');
+assert.equal(ytId('https://youtube.com/@chan'), '');
+assert.equal(domain('https://www.mako.co.il/x'), 'mako.co.il');
+assert.equal(domain('nope'), '');
 console.log('ok');

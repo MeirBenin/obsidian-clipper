@@ -85,6 +85,18 @@ public final class Lib {
         return sb.toString().replace("&amp;", "&").replaceAll("\\s+", " ").trim();
     }
 
+    static final Pattern YT = Pattern.compile("(?:youtu\\.be/|[?&]v=|/shorts/|/live/)([\\w-]{11})");
+
+    static String ytId(String u) {
+        Matcher m = YT.matcher(u == null ? "" : u);
+        return m.find() ? m.group(1) : "";
+    }
+
+    static String domain(String u) {
+        Matcher m = Pattern.compile("^https?://([^/?#:]+)").matcher(u == null ? "" : u);
+        return m.find() ? m.group(1).replaceFirst("^(www|m)\\.", "") : "";
+    }
+
     static void eq(Object a, Object b) { if (!a.equals(b)) throw new AssertionError(a + " != " + b); }
 
     public static void main(String[] args) {
@@ -101,6 +113,11 @@ public final class Lib {
         eq(formatLine("d", "", "https://a.b", "", Arrays.asList()), "- d [https://a.b](https://a.b)");
         eq(titleFromHtml("<head><title>\n Tom &amp; Jerry &#8211; x </title>"), "Tom & Jerry – x");
         eq(titleFromHtml("<meta content=\"OG &quot;t&quot;\" property=\"og:title\"><title>no</title>"), "OG \"t\"");
+        for (String u : new String[]{"https://youtu.be/dQw4w9WgXcQ?t=1", "https://m.youtube.com/watch?feature=x&v=dQw4w9WgXcQ", "https://youtube.com/shorts/dQw4w9WgXcQ"})
+            eq(ytId(u), "dQw4w9WgXcQ");
+        eq(ytId("https://youtube.com/@chan"), "");
+        eq(domain("https://www.mako.co.il/x"), "mako.co.il");
+        eq(domain("nope"), "");
         System.out.println("ok");
     }
 }

@@ -2,19 +2,32 @@
 <resources>
     <!-- Sepia yellow -->
     <style name="Clip" parent="android:Theme.Material.Light.Dialog.NoActionBar">
+        <item name="android:windowBackground">@drawable/dialog_bg</item>
         <item name="android:colorBackground">#F6ECD2</item>
-        <item name="android:colorAccent">#D9A521</item>
+        <item name="android:colorAccent">#B5841A</item>
         <item name="android:colorPrimary">#D9A521</item>
-        <item name="android:colorControlActivated">#D9A521</item>
-        <item name="android:textColorPrimary">#4A3826</item>
-        <item name="android:textColorSecondary">#8A7456</item>
-        <item name="android:textColorHint">#8A7456</item>
+        <item name="android:colorControlActivated">#B5841A</item>
+        <item name="android:textColorPrimary">#3F2F1D</item>
+        <item name="android:textColorSecondary">#8C7553</item>
+        <item name="android:textColorHint">#A89070</item>
         <item name="android:windowCloseOnTouchOutside">true</item>
+        <item name="android:windowMinWidthMinor">100%</item>
+        <item name="android:backgroundDimAmount">0.35</item>
     </style>
     <style name="Field">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:textColor">#4A3826</item>
+        <item name="android:textColor">#3F2F1D</item>
+        <item name="android:textSize">15sp</item>
         <item name="android:textDirection">anyRtl</item>
+        <item name="android:background">@drawable/field</item>
+        <item name="android:layout_marginTop">10dp</item>
+    </style>
+    <style name="Label">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">#8C7553</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:layout_marginTop">14dp</item>
     </style>
 </resources>

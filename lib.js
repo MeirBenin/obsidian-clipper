@@ -35,3 +35,6 @@ export function b64enc(s) {
   return btoa(bin);
 }
 export const b64dec = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g, '')), c => c.charCodeAt(0)));
+
+export const ytId = u => (u || '').match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/live\/)([\w-]{11})/)?.[1] || '';
+export const domain = u => { try { return new URL(u).hostname.replace(/^www\.|^m\./, ''); } catch { return ''; } };

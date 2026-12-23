@@ -49,8 +49,20 @@ The recording goes to a `Voice` folder next to the notes file, and one line goes
 
 - Change the file in ⚙ → **File for voice notes**.
 - On Android, clips and voice notes share one tag list. The Chrome list reads only the clips file.
-- Recording stops when you leave the app or the screen locks. An unsaved recording stays on the phone, and the next open offers it again.
+- Recording continues when the screen locks or you open another app. The notification has a **Stop** button.
+- Back stops the recording. An unsaved recording stays on the phone, and the next open offers it again.
 - Audio adds about 0.4 MB per minute to the vault's Git history.
+
+**Lock screen.** Edit Quick Settings and add the **Voice note** tile. Tap it on the locked phone to record without unlocking. Anyone who holds the phone can then add a voice note and see your tag names, but not the settings.
+
+**Android Auto.**
+1. In the Android Auto settings on the phone, tap the version number until developer mode opens. Then turn on **⋮ → Developer settings → Unknown sources**.
+2. Open **Voice note** once on the phone, so that the microphone and the vault are set up.
+3. In the car, open **Voice note** and tap **Record**. Pause stops the recording and saves it without a title or tags.
+
+The car screen appears as a media app, because Android Auto accepts no other type for this from outside Google Play. It records with the phone's microphone.
+
+Not tested in a real car yet. Android can refuse the microphone to an app in the background. The car then shows **Microphone blocked**, and nothing is recorded.
 
 The web version at https://meirbenin.github.io/obsidian-clipper/ still works as a fallback.
 

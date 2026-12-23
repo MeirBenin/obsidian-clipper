@@ -24,27 +24,22 @@ import android.widget.TextView;
 
 import org.json.JSONObject;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
-import java.net.SocketTimeoutException;
 import java.net.URL;
-import java.net.UnknownHostException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Base64;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
-
 /** A small dialog over the app you share from. Appends one line to the vault file through the GitHub API. */
 public class ClipActivity extends Activity {
     SharedPreferences prefs;
+    Vault vault;
     EditText title, url, note, token, repo, path, voicePath;
     MultiAutoCompleteTextView tags;
     TextView status, domain;
@@ -61,7 +56,8 @@ public class ClipActivity extends Activity {
         super.onCreate(b);
         setContentView(R.layout.clip);
         getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        prefs = getSharedPreferences("cfg", MODE_PRIVATE);
+        vault = new Vault(this);
+        prefs = vault.prefs;
         title = findViewById(R.id.title);
         url = findViewById(R.id.url);
         note = findViewById(R.id.note);
@@ -80,8 +76,8 @@ public class ClipActivity extends Activity {
 
         token.setText(cfg("token"));
         repo.setText(cfg("repo"));
-        path.setText(path());
-        voicePath.setText(voicePath());
+        path.setText(vault.path());
+        voicePath.setText(vault.voicePath());
         findViewById(R.id.gear).setOnClickListener(v -> settings.setVisibility(settings.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE));
         findViewById(R.id.saveCfg).setOnClickListener(v -> {
             String p = path.getText().toString().trim(), vp = voicePath.getText().toString().trim();
@@ -130,10 +126,6 @@ public class ClipActivity extends Activity {
     boolean wantsLink() { return true; }
 
     String cfg(String k) { return prefs.getString(k, ""); }
-
-    String path() { return prefs.getString("path", "Clippings.md"); }
-
-    String voicePath() { return prefs.getString("voicePath", "Voice notes.md"); }
 
     void say(String s) { status.setText(s); }
 
@@ -193,28 +185,21 @@ public class ClipActivity extends Activity {
     void loadTags() {
         bg.execute(() -> {
             try {
-                String text = read(path())[0];
-                if (!voicePath().equals(path())) text += "\n" + read(voicePath())[0];
+                String text = vault.read(vault.path())[0];
+                if (!vault.voicePath().equals(vault.path())) text += "\n" + vault.read(vault.voicePath())[0];
                 List<String> t = Lib.parseTags(text); // one tag list for clips and voice notes
                 ui.post(() -> setTags(t));
-            } catch (Exception e) { ui.post(() -> say(friendly(e))); }
+            } catch (Exception e) { ui.post(() -> say(Vault.friendly(e))); }
         });
     }
 
     // --- network ---
-    static String body(InputStream in) throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        byte[] buf = new byte[8192];
-        for (int n; (n = in.read(buf)) > 0 && out.size() < 2_000_000; ) out.write(buf, 0, n);
-        return out.toString("UTF-8");
-    }
-
     static String get(String u) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
         c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) Chrome Mobile");
         c.setConnectTimeout(8000);
         c.setReadTimeout(8000);
-        return body(c.getInputStream());
+        return Vault.body(c.getInputStream());
     }
 
     void fetchTitle(String u) {
@@ -228,47 +213,6 @@ public class ClipActivity extends Activity {
         });
     }
 
-    HttpURLConnection github(String sub, String method) throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL("https://api.github.com/repos/" + cfg("repo") + sub).openConnection();
-        c.setRequestMethod(method);
-        c.setUseCaches(false);
-        c.setConnectTimeout(10000);
-        c.setReadTimeout(15000);
-        c.setRequestProperty("Authorization", "Bearer " + cfg("token"));
-        c.setRequestProperty("Accept", "application/vnd.github+json");
-        return c;
-    }
-
-    HttpURLConnection file(String path, String method) throws IOException {
-        return github("/contents/" + Uri.encode(path, "/"), method);
-    }
-
-    static IOException fail(HttpURLConnection c) throws IOException {
-        int code = c.getResponseCode();
-        if (code == 401) return new IOException("GitHub did not accept the key. Check it in settings (⚙).");
-        if (code == 403) return new IOException("The key cannot write to this vault. Give it Contents “Read and write”.");
-        if (code == 404) return new IOException("Vault not found. Check the repository name in settings (⚙).");
-        String m = "";
-        try { m = new JSONObject(body(c.getErrorStream())).optString("message"); } catch (Exception ignored) { }
-        return new IOException("GitHub error " + code + ": " + m);
-    }
-
-    static String friendly(Exception e) {
-        return e instanceof UnknownHostException || e instanceof SocketTimeoutException
-                ? "No connection. Try again in a moment." : String.valueOf(e.getMessage());
-    }
-
-    /** {text, sha}; sha is null when the file does not exist yet. */
-    // ponytail: one file, read whole. The contents API stops returning content past 1 MB (~10k clips); switch to the blobs API then.
-    String[] read(String path) throws Exception {
-        HttpURLConnection c = file(path, "GET");
-        int code = c.getResponseCode();
-        if (code == 404 && github("", "GET").getResponseCode() == 200) return new String[]{"", null}; // repo is fine, file is new
-        if (code != 200) throw fail(c);
-        JSONObject j = new JSONObject(body(c.getInputStream()));
-        return new String[]{new String(Base64.getMimeDecoder().decode(j.getString("content")), UTF_8), j.getString("sha")};
-    }
-
     void save() {
         if (cfg("token").isEmpty()) { settings.setVisibility(View.VISIBLE); return; }
         String u = url.getText().toString().trim();
@@ -276,7 +220,8 @@ public class ClipActivity extends Activity {
         List<String> chosen = chosenTags();
         String t = title.getText().toString().replaceAll("\\s+", " ").trim();
         String line = Lib.formatLine(LocalDate.now().toString(), t, u, note.getText().toString().replaceAll("\\s+", " "), chosen);
-        send(path(), line, "clip: " + (t.isEmpty() ? u : t), chosen);
+        String message = "clip: " + (t.isEmpty() ? u : t);
+        send(() -> vault.append(vault.path(), line, message), chosen);
     }
 
     List<String> chosenTags() {
@@ -285,34 +230,15 @@ public class ClipActivity extends Activity {
         return new ArrayList<>(all);
     }
 
-    /** Runs before the line is added, off the UI thread. */
-    void upload() throws Exception { }
+    interface Job { void run() throws Exception; }
 
-    /** Runs after the line is in the vault, off the UI thread. */
-    void saved() { }
-
-    void send(String file, String line, String message, List<String> chosen) {
+    void send(Job job, List<String> chosen) {
         save.setEnabled(false);
         save.setText("Saving…");
         say("");
         bg.execute(() -> {
             try {
-                upload();
-                for (int i = 0; ; i++) { // retry once if the file changed under us (409)
-                    String[] f = read(file);
-                    String text = f[0];
-                    String body = text + (text.isEmpty() || text.endsWith("\n") ? "" : "\n") + line + "\n";
-                    JSONObject j = new JSONObject().put("message", message)
-                            .put("content", Base64.getEncoder().encodeToString(body.getBytes(UTF_8)));
-                    if (f[1] != null) j.put("sha", f[1]);
-                    HttpURLConnection c = file(file, "PUT");
-                    c.setDoOutput(true);
-                    c.getOutputStream().write(j.toString().getBytes(UTF_8));
-                    int code = c.getResponseCode();
-                    if (code == 200 || code == 201) break;
-                    if (code != 409 || i > 0) throw fail(c);
-                }
-                saved();
+                job.run();
                 LinkedHashSet<String> r = new LinkedHashSet<>(chosen);
                 r.addAll(recent());
                 prefs.edit().putString("recent", String.join("\n", new ArrayList<>(r).subList(0, Math.min(100, r.size())))).apply();
@@ -323,7 +249,7 @@ public class ClipActivity extends Activity {
                     ui.postDelayed(this::finish, 900);
                 });
             } catch (Exception e) {
-                ui.post(() -> { say(friendly(e)); save.setText("Save"); save.setEnabled(true); });
+                ui.post(() -> { say(Vault.friendly(e)); save.setText("Save"); save.setEnabled(true); });
             }
         });
     }

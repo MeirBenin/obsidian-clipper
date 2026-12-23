@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application android:label="Clip to Obsidian" android:icon="@drawable/ic" android:theme="@style/Clip">
         <!-- Dialog over the app you share from: own task, not in recents. -->
         <activity android:name=".ClipActivity" android:exported="true"
@@ -25,7 +28,7 @@
         <!-- Second home-screen icon: opens and records at once. Rotation must not restart it. -->
         <activity android:name=".VoiceActivity" android:exported="true"
             android:label="Voice note" android:icon="@drawable/ic_voice"
-            android:taskAffinity="" android:excludeFromRecents="true" android:launchMode="singleTask"
+            android:taskAffinity="" android:excludeFromRecents="true" android:launchMode="singleTask" android:showWhenLocked="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
             android:windowSoftInputMode="stateHidden|adjustResize">
             <intent-filter>
@@ -33,5 +36,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Exported for Android Auto; onGetRoot refuses every other app. -->
+        <service android:name=".RecorderService" android:exported="true" android:foregroundServiceType="microphone"
+            android:label="Voice note" android:icon="@drawable/ic_voice">
+            <intent-filter><action android:name="android.media.browse.MediaBrowserService" /></intent-filter>
+        </service>
+        <service android:name=".VoiceTile" android:exported="true" android:label="Voice note" android:icon="@android:drawable/ic_btn_speak_now"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
     </application>
 </manifest>

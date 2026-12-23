@@ -45,7 +45,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 /** A small dialog over the app you share from. Appends one line to the vault file through the GitHub API. */
 public class ClipActivity extends Activity {
     SharedPreferences prefs;
-    EditText title, url, note, token, repo, path;
+    EditText title, url, note, token, repo, path, voicePath;
     MultiAutoCompleteTextView tags;
     TextView status, domain;
     ImageView thumb;
@@ -75,16 +75,19 @@ public class ClipActivity extends Activity {
         token = findViewById(R.id.token);
         repo = findViewById(R.id.repo);
         path = findViewById(R.id.path);
+        voicePath = findViewById(R.id.voicePath);
         findViewById(R.id.card).setClipToOutline(true); // round the thumbnail corners
 
         token.setText(cfg("token"));
         repo.setText(cfg("repo"));
-        path.setText(prefs.getString("path", "Clippings.md"));
+        path.setText(path());
+        voicePath.setText(voicePath());
         findViewById(R.id.gear).setOnClickListener(v -> settings.setVisibility(settings.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE));
         findViewById(R.id.saveCfg).setOnClickListener(v -> {
-            String p = path.getText().toString().trim();
+            String p = path.getText().toString().trim(), vp = voicePath.getText().toString().trim();
             prefs.edit().putString("token", token.getText().toString().trim()).putString("repo", repo.getText().toString().trim())
-                    .putString("path", p.isEmpty() ? "Clippings.md" : p).apply();
+                    .putString("path", p.isEmpty() ? "Clippings.md" : p)
+                    .putString("voicePath", vp.isEmpty() ? "Voice notes.md" : vp).apply();
             settings.setVisibility(View.GONE);
             say("Connected. Pick your tags and save.");
             loadTags();
@@ -118,13 +121,19 @@ public class ClipActivity extends Activity {
     @Override
     public void onWindowFocusChanged(boolean has) {
         super.onWindowFocusChanged(has);
-        if (!has || url.length() > 0) return;
+        if (!has || !wantsLink() || url.length() > 0) return;
         ClipData c = ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).getPrimaryClip();
         String u = c == null || c.getItemCount() == 0 ? "" : Lib.extractUrl(String.valueOf(c.getItemAt(0).getText()));
         if (!u.isEmpty()) showLink(Lib.cleanUrl(u));
     }
 
+    boolean wantsLink() { return true; }
+
     String cfg(String k) { return prefs.getString(k, ""); }
+
+    String path() { return prefs.getString("path", "Clippings.md"); }
+
+    String voicePath() { return prefs.getString("voicePath", "Voice notes.md"); }
 
     void say(String s) { status.setText(s); }
 
@@ -184,7 +193,9 @@ public class ClipActivity extends Activity {
     void loadTags() {
         bg.execute(() -> {
             try {
-                List<String> t = Lib.parseTags(read()[0]);
+                String text = read(path())[0];
+                if (!voicePath().equals(path())) text += "\n" + read(voicePath())[0];
+                List<String> t = Lib.parseTags(text); // one tag list for clips and voice notes
                 ui.post(() -> setTags(t));
             } catch (Exception e) { ui.post(() -> say(friendly(e))); }
         });
@@ -228,8 +239,8 @@ public class ClipActivity extends Activity {
         return c;
     }
 
-    HttpURLConnection file(String method) throws IOException {
-        return github("/contents/" + Uri.encode(cfg("path").isEmpty() ? "Clippings.md" : cfg("path"), "/"), method);
+    HttpURLConnection file(String path, String method) throws IOException {
+        return github("/contents/" + Uri.encode(path, "/"), method);
     }
 
     static IOException fail(HttpURLConnection c) throws IOException {
@@ -249,8 +260,8 @@ public class ClipActivity extends Activity {
 
     /** {text, sha}; sha is null when the file does not exist yet. */
     // ponytail: one file, read whole. The contents API stops returning content past 1 MB (~10k clips); switch to the blobs API then.
-    String[] read() throws Exception {
-        HttpURLConnection c = file("GET");
+    String[] read(String path) throws Exception {
+        HttpURLConnection c = file(path, "GET");
         int code = c.getResponseCode();
         if (code == 404 && github("", "GET").getResponseCode() == 200) return new String[]{"", null}; // repo is fine, file is new
         if (code != 200) throw fail(c);
@@ -262,30 +273,46 @@ public class ClipActivity extends Activity {
         if (cfg("token").isEmpty()) { settings.setVisibility(View.VISIBLE); return; }
         String u = url.getText().toString().trim();
         if (u.isEmpty()) { say("Paste a link first."); url.setVisibility(View.VISIBLE); return; }
-        LinkedHashSet<String> all = new LinkedHashSet<>(picked);
-        all.addAll(Lib.splitTags(tags.getText().toString()));
-        List<String> chosen = new ArrayList<>(all);
+        List<String> chosen = chosenTags();
         String t = title.getText().toString().replaceAll("\\s+", " ").trim();
         String line = Lib.formatLine(LocalDate.now().toString(), t, u, note.getText().toString().replaceAll("\\s+", " "), chosen);
+        send(path(), line, "clip: " + (t.isEmpty() ? u : t), chosen);
+    }
+
+    List<String> chosenTags() {
+        LinkedHashSet<String> all = new LinkedHashSet<>(picked);
+        all.addAll(Lib.splitTags(tags.getText().toString()));
+        return new ArrayList<>(all);
+    }
+
+    /** Runs before the line is added, off the UI thread. */
+    void upload() throws Exception { }
+
+    /** Runs after the line is in the vault, off the UI thread. */
+    void saved() { }
+
+    void send(String file, String line, String message, List<String> chosen) {
         save.setEnabled(false);
         save.setText("Saving…");
         say("");
         bg.execute(() -> {
             try {
+                upload();
                 for (int i = 0; ; i++) { // retry once if the file changed under us (409)
-                    String[] f = read();
+                    String[] f = read(file);
                     String text = f[0];
                     String body = text + (text.isEmpty() || text.endsWith("\n") ? "" : "\n") + line + "\n";
-                    JSONObject j = new JSONObject().put("message", "clip: " + (t.isEmpty() ? u : t))
+                    JSONObject j = new JSONObject().put("message", message)
                             .put("content", Base64.getEncoder().encodeToString(body.getBytes(UTF_8)));
                     if (f[1] != null) j.put("sha", f[1]);
-                    HttpURLConnection c = file("PUT");
+                    HttpURLConnection c = file(file, "PUT");
                     c.setDoOutput(true);
                     c.getOutputStream().write(j.toString().getBytes(UTF_8));
                     int code = c.getResponseCode();
                     if (code == 200 || code == 201) break;
                     if (code != 409 || i > 0) throw fail(c);
                 }
+                saved();
                 LinkedHashSet<String> r = new LinkedHashSet<>(chosen);
                 r.addAll(recent());
                 prefs.edit().putString("recent", String.join("\n", new ArrayList<>(r).subList(0, Math.min(100, r.size())))).apply();

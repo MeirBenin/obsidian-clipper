@@ -38,6 +38,20 @@ The app is a small dialog that opens over the app you share from.
 
 Opened from the home screen, it takes a link from the clipboard. Each push to `android/` builds a new APK release, and the APK installs over the old one.
 
+### Voice notes
+The app adds a second icon, **Voice note**. Tap it and it starts to record. Add a title or tags if you want, then tap **Stop and save**.
+
+The recording goes to a `Voice` folder next to the notes file, and one line goes to `Voice notes.md`:
+
+```
+- 2026-12-22 14:05 ![[voice-2026-12-22-140533.m4a]] — optional title #ai
+```
+
+- Change the file in ⚙ → **File for voice notes**.
+- On Android, clips and voice notes share one tag list. The Chrome list reads only the clips file.
+- Recording stops when you leave the app or the screen locks. An unsaved recording stays on the phone, and the next open offers it again.
+- Audio adds about 0.4 MB per minute to the vault's Git history.
+
 The web version at https://meirbenin.github.io/obsidian-clipper/ still works as a fallback.
 
 ## 4. Obsidian

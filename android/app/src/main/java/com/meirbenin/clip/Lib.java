@@ -70,6 +70,20 @@ public final class Lib {
         return b.toString();
     }
 
+    /** The date and time come from the file name: voice-2026-12-22-140533.m4a */
+    static String voiceLine(String file, String title, List<String> tags) {
+        String t = title.replaceAll("\\s+", " ").trim();
+        StringBuilder b = new StringBuilder("- " + file.substring(6, 16) + " " + file.substring(17, 19) + ":" + file.substring(19, 21) + " ![[" + file + "]]");
+        if (!t.isEmpty()) b.append(" — ").append(t);
+        for (String x : tags) b.append(" #").append(x);
+        return b.toString();
+    }
+
+    /** Recordings go to a Voice folder next to the notes file. */
+    static String voiceFile(String notesPath, String file) {
+        return notesPath.substring(0, notesPath.lastIndexOf('/') + 1) + "Voice/" + file;
+    }
+
     static final Pattern OG = Pattern.compile("<meta[^>]+property=[\"']og:title[\"'][^>]*content=[\"']([^\"']*)|<meta[^>]+content=[\"']([^\"']*)[\"'][^>]*property=[\"']og:title", Pattern.CASE_INSENSITIVE);
     static final Pattern TITLE = Pattern.compile("<title[^>]*>(.*?)</title>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
 
@@ -111,6 +125,10 @@ public final class Lib {
         eq(splitTags(" #read later, ai,, ai "), Arrays.asList("read-later", "ai"));
         eq(formatLine("2026-12-18", "A [b]", "https://w.org/x_(y)", "hi", Arrays.asList("ai", "dev")), "- 2026-12-18 [A b](https://w.org/x_%28y%29) — hi #ai #dev");
         eq(formatLine("d", "", "https://a.b", "", Arrays.asList()), "- d [https://a.b](https://a.b)");
+        eq(voiceLine("voice-2026-12-22-140533.m4a", " An\nidea ", Arrays.asList("ai")), "- 2026-12-22 14:05 ![[voice-2026-12-22-140533.m4a]] — An idea #ai");
+        eq(voiceLine("voice-2026-12-22-140533.m4a", "", Arrays.asList()), "- 2026-12-22 14:05 ![[voice-2026-12-22-140533.m4a]]");
+        eq(voiceFile("Voice notes.md", "a.m4a"), "Voice/a.m4a");
+        eq(voiceFile("vault/in/V.md", "a.m4a"), "vault/in/Voice/a.m4a");
         eq(titleFromHtml("<head><title>\n Tom &amp; Jerry &#8211; x </title>"), "Tom & Jerry – x");
         eq(titleFromHtml("<meta content=\"OG &quot;t&quot;\" property=\"og:title\"><title>no</title>"), "OG \"t\"");
         for (String u : new String[]{"https://youtu.be/dQw4w9WgXcQ?t=1", "https://m.youtube.com/watch?feature=x&v=dQw4w9WgXcQ", "https://youtube.com/shorts/dQw4w9WgXcQ"})

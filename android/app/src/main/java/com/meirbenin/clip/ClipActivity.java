@@ -24,6 +24,7 @@ import android.widget.TextView;
 
 import org.json.JSONObject;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -183,12 +184,17 @@ public class ClipActivity extends Activity {
     }
 
     void loadTags() {
+        int waiting = Outbox.waiting(this).length;
+        if (waiting > 0) Outbox.schedule(this);
         bg.execute(() -> {
             try {
                 String text = vault.read(vault.path())[0];
                 if (!vault.voicePath().equals(vault.path())) text += "\n" + vault.read(vault.voicePath())[0];
                 List<String> t = Lib.parseTags(text); // one tag list for clips and voice notes
-                ui.post(() -> setTags(t));
+                ui.post(() -> {
+                    setTags(t);
+                    if (waiting > 0 && status.length() == 0) say("Uploading what you saved earlier: " + waiting);
+                });
             } catch (Exception e) { ui.post(() -> say(Vault.friendly(e))); }
         });
     }
@@ -221,7 +227,7 @@ public class ClipActivity extends Activity {
         String t = title.getText().toString().replaceAll("\\s+", " ").trim();
         String line = Lib.formatLine(LocalDate.now().toString(), t, u, note.getText().toString().replaceAll("\\s+", " "), chosen);
         String message = "clip: " + (t.isEmpty() ? u : t);
-        send(() -> vault.append(vault.path(), line, message), chosen);
+        send("clip-" + System.currentTimeMillis(), vault.path(), line, message, chosen);
     }
 
     List<String> chosenTags() {
@@ -230,23 +236,26 @@ public class ClipActivity extends Activity {
         return new ArrayList<>(all);
     }
 
-    interface Job { void run() throws Exception; }
-
-    void send(Job job, List<String> chosen) {
+    void send(String name, String path, String line, String message, List<String> chosen) {
+        File entry;
+        try {
+            entry = Outbox.add(this, name, path, line, message);
+        } catch (IOException e) { say(e.getMessage()); return; }
         save.setEnabled(false);
         save.setText("Saving…");
         say("");
         bg.execute(() -> {
             try {
-                job.run();
+                boolean sent = Outbox.send(this, entry);
                 LinkedHashSet<String> r = new LinkedHashSet<>(chosen);
                 r.addAll(recent());
                 prefs.edit().putString("recent", String.join("\n", new ArrayList<>(r).subList(0, Math.min(100, r.size())))).apply();
                 ui.post(() -> {
-                    save.setText("Saved to your vault ✓");
+                    save.setText(sent ? "Saved to your vault ✓" : "Saved on the phone ✓");
+                    if (!sent) say("No connection. It uploads by itself later.");
                     save.setTextColor(0xFFFFFFFF);
                     save.setBackgroundResource(R.drawable.button_done);
-                    ui.postDelayed(this::finish, 900);
+                    ui.postDelayed(this::finish, sent ? 900 : 2000);
                 });
             } catch (Exception e) {
                 ui.post(() -> { say(Vault.friendly(e)); save.setText("Save"); save.setEnabled(true); });

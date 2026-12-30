@@ -19,7 +19,7 @@ final class Recorder {
     static MediaRecorder rec;
     static File tmp;      // being recorded; not playable until stop()
     static File done;     // finished, and nobody has taken it yet
-    static File sending;  // the car is uploading it
+    static boolean sending; // the car is uploading one
     static long started;
     static boolean car;   // started from the car: stop also saves
     static Runnable onStop;
@@ -82,12 +82,12 @@ final class Recorder {
         return a != null && a.isClientSilenced();
     }
 
-    /** A finished recording that never reached the vault, or null. */
+    /** A finished recording that you did not save yet, or null. */
     static File leftover(Context c) {
         File found = null;
         File[] all = c.getFilesDir().listFiles((d, n) -> n.startsWith("voice-"));
         if (all != null) for (File f : all) {
-            if (f.getName().endsWith(".m4a")) { if (!f.equals(sending)) found = f; }
+            if (f.getName().endsWith(".m4a")) { if (!Outbox.has(c, f.getName())) found = f; }
             else if (!on()) f.delete(); // the app died while recording: the file has no index and cannot play
         }
         return found;

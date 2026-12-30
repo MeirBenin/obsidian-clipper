@@ -14,11 +14,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
-import java.net.SocketTimeoutException;
 import java.net.URL;
-import java.net.UnknownHostException;
 import java.util.Base64;
-import java.util.List;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
@@ -58,19 +55,24 @@ final class Vault {
         return github("/contents/" + Uri.encode(path, "/"), method);
     }
 
+    /** GitHub answered no. Sending the same thing again does not help. */
+    static class Refused extends IOException { Refused(String m) { super(m); } }
+
+    static boolean offline(Exception e) { return e instanceof IOException && !(e instanceof Refused); }
+
     static IOException fail(HttpURLConnection c) throws IOException {
         int code = c.getResponseCode();
-        if (code == 401) return new IOException("GitHub did not accept the key. Check it in settings (⚙).");
-        if (code == 403) return new IOException("The key cannot write to this vault. Give it Contents “Read and write”.");
-        if (code == 404) return new IOException("Vault not found. Check the repository name in settings (⚙).");
+        if (code == 401) return new Refused("GitHub did not accept the key. Check it in settings (⚙).");
+        if (code == 403) return new Refused("The key cannot write to this vault. Give it Contents “Read and write”.");
+        if (code == 404) return new Refused("Vault not found. Check the repository name in settings (⚙).");
         String m = "";
         try { m = new JSONObject(body(c.getErrorStream())).optString("message"); } catch (Exception ignored) { }
-        return new IOException("GitHub error " + code + ": " + m);
+        m = "GitHub error " + code + ": " + m;
+        return code >= 500 || code == 429 ? new IOException(m) : new Refused(m);
     }
 
     static String friendly(Exception e) {
-        return e instanceof UnknownHostException || e instanceof SocketTimeoutException
-                ? "No connection. Try again in a moment." : String.valueOf(e.getMessage());
+        return offline(e) ? "Cannot reach GitHub now. What you save will upload later." : String.valueOf(e.getMessage());
     }
 
     /** {text, sha}; sha is null when the file does not exist yet. */
@@ -88,6 +90,7 @@ final class Vault {
         for (int i = 0; ; i++) { // retry once if the file changed under us (409)
             String[] f = read(file);
             String text = f[0];
+            if (Lib.hasLine(text, line)) return; // an earlier try arrived, only its answer was lost
             String body = text + (text.isEmpty() || text.endsWith("\n") ? "" : "\n") + line + "\n";
             JSONObject j = new JSONObject().put("message", message)
                     .put("content", Base64.getEncoder().encodeToString(body.getBytes(UTF_8)));
@@ -101,15 +104,7 @@ final class Vault {
         }
     }
 
-    /** Audio first, then its line. The phone copy goes only when both are in the vault. */
-    void saveVoice(File audio, String title, List<String> tags) throws Exception {
-        String notes = voicePath(), name = audio.getName();
-        upload(Lib.voiceFile(notes, name), audio);
-        append(notes, Lib.voiceLine(name, title, tags), "voice: " + name);
-        audio.delete();
-    }
-
-    private void upload(String path, File audio) throws Exception {
+    void upload(String path, File audio) throws Exception {
         byte[] head = ("{\"message\":\"voice: " + audio.getName() + "\",\"content\":\"").getBytes(UTF_8), tail = "\"}".getBytes(UTF_8);
         long left = audio.length();
         HttpURLConnection c = file(path, "PUT");

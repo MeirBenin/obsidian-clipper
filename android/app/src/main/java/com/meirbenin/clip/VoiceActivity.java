@@ -138,6 +138,6 @@ public class VoiceActivity extends ClipActivity {
         List<String> chosen = chosenTags();
         String name = title.getText().toString();
         File f = audio;
-        send(() -> vault.saveVoice(f, name, chosen), chosen);
+        send(f.getName(), vault.voicePath(), Lib.voiceLine(f.getName(), name, chosen), "voice: " + f.getName(), chosen);
     }
 }

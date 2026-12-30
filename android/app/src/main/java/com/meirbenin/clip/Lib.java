@@ -84,6 +84,8 @@ public final class Lib {
         return notesPath.substring(0, notesPath.lastIndexOf('/') + 1) + "Voice/" + file;
     }
 
+    static boolean hasLine(String text, String line) { return ("\n" + text + "\n").contains("\n" + line + "\n"); }
+
     static final Pattern OG = Pattern.compile("<meta[^>]+property=[\"']og:title[\"'][^>]*content=[\"']([^\"']*)|<meta[^>]+content=[\"']([^\"']*)[\"'][^>]*property=[\"']og:title", Pattern.CASE_INSENSITIVE);
     static final Pattern TITLE = Pattern.compile("<title[^>]*>(.*?)</title>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
 
@@ -129,6 +131,7 @@ public final class Lib {
         eq(voiceLine("voice-2026-12-22-140533.m4a", "", Arrays.asList()), "- 2026-12-22 14:05 ![[voice-2026-12-22-140533.m4a]]");
         eq(voiceFile("Voice notes.md", "a.m4a"), "Voice/a.m4a");
         eq(voiceFile("vault/in/V.md", "a.m4a"), "vault/in/Voice/a.m4a");
+        eq(hasLine("- a\n- b #x\n", "- b #x") && hasLine("- a", "- a") && !hasLine("- b #xy\n", "- b #x") && !hasLine("", "- a"), true);
         eq(titleFromHtml("<head><title>\n Tom &amp; Jerry &#8211; x </title>"), "Tom & Jerry – x");
         eq(titleFromHtml("<meta content=\"OG &quot;t&quot;\" property=\"og:title\"><title>no</title>"), "OG \"t\"");
         for (String u : new String[]{"https://youtu.be/dQw4w9WgXcQ?t=1", "https://m.youtube.com/watch?feature=x&v=dQw4w9WgXcQ", "https://youtube.com/shorts/dQw4w9WgXcQ"})

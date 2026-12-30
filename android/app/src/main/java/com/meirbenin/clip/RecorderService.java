@@ -21,6 +21,7 @@ import android.os.Process;
 import android.service.media.MediaBrowserService;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -133,7 +134,7 @@ public class RecorderService extends MediaBrowserService {
     }
 
     void stopRecording() {
-        if (!Recorder.on()) { if (Recorder.sending == null) idle(); return; }
+        if (!Recorder.on()) { if (!Recorder.sending) idle(); return; }
         boolean save = Recorder.car;
         Recorder.stop(this);
         Recorder.car = false;
@@ -144,19 +145,29 @@ public class RecorderService extends MediaBrowserService {
             show(PlaybackState.STATE_NONE, "Too short", "Tap “Record” to try again");
             return;
         }
-        Recorder.sending = f;
+        Vault vault = new Vault(this);
+        File entry;
+        try {
+            entry = Outbox.add(this, f.getName(), vault.voicePath(), Lib.voiceLine(f.getName(), "", Collections.emptyList()), "voice: " + f.getName());
+        } catch (IOException e) {
+            end();
+            show(PlaybackState.STATE_ERROR, "Kept on the phone", e.getMessage());
+            return;
+        }
+        Recorder.sending = true;
         show(PlaybackState.STATE_BUFFERING, "Saving…", "");
         new Thread(() -> {
             String error = null;
+            boolean sent = false;
             try {
-                new Vault(this).saveVoice(f, "", Collections.emptyList());
+                sent = Outbox.send(this, entry);
             } catch (Exception e) { error = Vault.friendly(e); }
-            String failed = error;
+            String failed = error, ok = sent ? "Saved to your vault ✓" : "Saved on the phone, uploads later ✓";
             ui.post(() -> {
-                Recorder.sending = null;
+                Recorder.sending = false;
                 if (Recorder.on()) return; // a new recording already owns the screen
                 end();
-                if (failed == null) show(PlaybackState.STATE_NONE, "Saved to your vault ✓", "Tap “Record” for another");
+                if (failed == null) show(PlaybackState.STATE_NONE, ok, "Tap “Record” for another");
                 else show(PlaybackState.STATE_ERROR, "Kept on the phone", failed);
             });
         }).start();

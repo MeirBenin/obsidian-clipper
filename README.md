@@ -50,6 +50,7 @@ The recording goes to a `Voice` folder next to the notes file, and one line goes
 - Change the file in ⚙ → **File for voice notes**.
 - On Android, clips and voice notes share one tag list. The Chrome list reads only the clips file.
 - Recording continues when the screen locks or you open another app. The notification has a **Stop** button.
+- Without a connection, clips and recordings stay on the phone. Android uploads them in the background when the connection returns.
 - Back stops the recording. An unsaved recording stays on the phone, and the next open offers it again.
 - Audio adds about 0.4 MB per minute to the vault's Git history.
 

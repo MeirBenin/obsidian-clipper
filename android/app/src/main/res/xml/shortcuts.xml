@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="link" android:icon="@drawable/ic" android:shortcutShortLabel="@string/save_link">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.meirbenin.clip" android:targetClass="com.meirbenin.clip.ClipActivity" />
+    </shortcut>
+</shortcuts>

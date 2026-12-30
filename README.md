@@ -32,14 +32,14 @@ How to use it:
 The app is a small dialog that opens over the app you share from.
 1. On the phone, download https://github.com/MeirBenin/obsidian-clipper/releases/latest/download/clip.apk
 2. Open it and allow the install from this source.
-3. Open **Clip to Obsidian** once, tap ⚙, and enter the settings.
+3. Open **Voice note** once, tap ⚙, and enter the settings.
 4. In YouTube, Chrome, or any other app, tap **Share** → **Clip to Obsidian**.
 5. Select text that contains a link in any app, then tap **Clip to Obsidian** in the selection menu.
 
-Opened from the home screen, it takes a link from the clipboard. Each push to `android/` builds a new APK release, and the APK installs over the old one.
+The app icon opens the voice recorder. To save a link from the clipboard, long-press the icon and tap **Save a copied link**. Each push to `android/` builds a new APK release, and the APK installs over the old one.
 
 ### Voice notes
-The app adds a second icon, **Voice note**. Tap it and it starts to record. Add a title or tags if you want, then tap **Stop and save**.
+Tap the app icon, **Voice note**, and it starts to record. Add a title or tags if you want, then tap **Stop and save**.
 
 The recording goes to a `Voice` folder next to the notes file, and one line goes to `Voice notes.md`:
 

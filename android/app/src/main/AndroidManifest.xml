@@ -11,10 +11,6 @@
             android:taskAffinity="" android:excludeFromRecents="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
@@ -25,7 +21,7 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
-        <!-- Second home-screen icon: opens and records at once. Rotation must not restart it. -->
+        <!-- The app icon: opens and records at once. Rotation must not restart it. -->
         <activity android:name=".VoiceActivity" android:exported="true"
             android:label="Voice note" android:icon="@drawable/ic_voice"
             android:taskAffinity="" android:excludeFromRecents="true" android:launchMode="singleTask" android:showWhenLocked="true"
@@ -35,6 +31,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
         <!-- Exported for Android Auto; onGetRoot refuses every other app. -->
         <service android:name=".RecorderService" android:exported="true" android:foregroundServiceType="microphone"

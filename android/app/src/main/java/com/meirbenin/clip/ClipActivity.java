@@ -113,7 +113,7 @@ public class ClipActivity extends Activity {
         } else loadTags();
     }
 
-    /** Opened from the launcher: take a link from the clipboard. Android allows that only once the window has focus. */
+    /** Opened from the icon shortcut: take a link from the clipboard. Android allows that only once the window has focus. */
     @Override
     public void onWindowFocusChanged(boolean has) {
         super.onWindowFocusChanged(has);
